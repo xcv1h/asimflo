@@ -61,11 +61,12 @@ def telegram(method, **params):
     return http_json(f"{TG_URL}/bot{need('TG_TOKEN')}/{method}", params)["result"]
 
 
-def react(message, emoji):
+def react(message, emoji=None):
+    """Без emoji снимает реакцию."""
     try:
         telegram("setMessageReaction", chat_id=message["chat"]["id"],
                  message_id=message["message_id"],
-                 reaction=[{"type": "emoji", "emoji": emoji}])
+                 reaction=[{"type": "emoji", "emoji": emoji}] if emoji else [])
     except Exception as error:  # заметка уже на диске, реакция не важна
         print("реакция не поставилась:", error, flush=True)
 
@@ -94,8 +95,12 @@ def bot():
                     if not allowed:
                         print("твой TG_USER_ID:", sender, flush=True)
                     elif sender == allowed:
+                        edited = "edited_message" in update
+                        if edited:  # старый лайк относился к старому тексту
+                            react(message)
                         # 🤔 = текста не было (голосовое, фото), ничего не записано
-                        react(message, "👍" if save_message(message) else "🤔")
+                        saved = save_message(message)
+                        react(message, "🤔" if not saved else "✍" if edited else "👍")
                 # offset двигаем после записи: упадём раньше - Телеграм пришлёт снова
                 offset = update["update_id"] + 1
                 write(OFFSET, str(offset))
